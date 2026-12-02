@@ -1,5 +1,5 @@
 // 電波がないときも開けるようにする仕組み（いつもは新しい版を先に取りにいく）
-const CACHE = 'hoshizora-study-v1';
+const CACHE = 'hoshizora-study-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

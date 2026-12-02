@@ -22,7 +22,9 @@ const SKY_STAGES = [
 // 科目の光の色（えらべる色）
 const SUBJECT_COLORS = ['#ffd27a', '#ff9fb6', '#9fd8ff', '#b6f0a8', '#d3b3ff', '#ffb38a', '#8ff0e0', '#fff3a8', '#ff8f8f', '#a8b8ff'];
 
+const MISC_SUBJECT = ['いろいろ', '#fff3a8']; // 科目を決めずに測るとき用（いちばん前に出す）
 const DEFAULT_SUBJECTS = [
+  MISC_SUBJECT,
   ['国語', '#ff9fb6'], ['数学', '#9fd8ff'], ['英語', '#ffd27a'], ['理科', '#b6f0a8'], ['社会', '#d3b3ff'],
 ];
 
@@ -39,6 +41,7 @@ function defaultState() {
     selected: subjects[0].id,
     cele: {},              // { 'YYYY-MM-DD': { h: お祝い済みの時間, best: true } }
     settings: { dailyGoalMin: null }, // 1日の目標（いまは使っていない。あとで足せるように場所だけ）
+    miscAdded: true,
   };
 }
 
@@ -53,6 +56,13 @@ function normalize(d) {
   const st = Object.assign(base, d);
   st.cele = d.cele && typeof d.cele === 'object' ? d.cele : {};
   st.settings = Object.assign({ dailyGoalMin: null }, d.settings || {});
+  // 2版目で「いろいろ」を足した。前から使っている人にも1回だけ足す（外したあとは勝手に戻さない）
+  if (!d.miscAdded) {
+    if (!st.subjects.some(s => s.name === MISC_SUBJECT[0])) {
+      st.subjects.unshift({ id: uid(), name: MISC_SUBJECT[0], color: MISC_SUBJECT[1], archived: false });
+    }
+    st.miscAdded = true;
+  }
   st.subjects.forEach((s, i) => { if (!s.color) s.color = SUBJECT_COLORS[i % SUBJECT_COLORS.length]; s.archived = !!s.archived; });
   if (st.running && (typeof st.running.s !== 'number' || !st.subjects.some(s => s.id === st.running.sub))) st.running = null;
   if (!st.subjects.some(s => s.id === st.selected && !s.archived)) {
@@ -196,7 +206,7 @@ function renderToday(force) {
   if (r) {
     const sec = Math.floor((Date.now() - r.s) / 1000);
     const h = Math.floor(sec / 3600);
-    $('totalS').textContent = `いまの勉強 ${h ? h + ':' : ''}${pad(Math.floor(sec % 3600 / 60))}:${pad(sec % 60)}`;
+    $('totalS').innerHTML = `<span class="lbl">いまの勉強</span><span class="clock">${h ? h + ':' : ''}${pad(Math.floor(sec % 3600 / 60))}:${pad(sec % 60)}</span>`;
     $('nowLine').innerHTML = `<b style="color:${subById(r.sub).color}">${esc(subById(r.sub).name)}</b> を勉強中`;
   } else {
     $('totalS').textContent = '';
