@@ -30,6 +30,7 @@
       <div class="date" id="todayLabel"></div>
       <div class="best" id="bestLabel"></div>
     </header>
+    <button class="omi-pill" id="omiPill" type="button" hidden></button>
 
     <div class="total-wrap">
       <div class="total-caption">きょう勉強した時間</div>
@@ -120,6 +121,16 @@
   <button class="tab" data-view="review" type="button"><span class="ti">✦</span>ふり返り</button>
   <button class="tab" data-view="settings" type="button"><span class="ti">⚙</span>せってい</button>
 </nav>
+
+<!-- 今日の空おみくじ（その日はじめて開いたときに出る） -->
+<div class="omikuji" id="omikuji" hidden>
+  <button class="omi-orb" id="omiOrb" type="button">
+    <span class="omi-orb-ball"></span>
+    <span class="omi-orb-title">今日の空おみくじ</span>
+    <span class="omi-orb-hint">タップしてひらく</span>
+  </button>
+  <div class="omi-card" id="omiCard" hidden></div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

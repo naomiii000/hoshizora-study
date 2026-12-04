@@ -28,6 +28,46 @@ const DEFAULT_SUBJECTS = [
   ['国語', '#ff9fb6'], ['数学', '#9fd8ff'], ['英語', '#ffd27a'], ['理科', '#b6f0a8'], ['社会', '#d3b3ff'],
 ];
 
+// 今日の空おみくじ（空の名前・カードの色・ひとこと）。rare はめったに出ない空
+const OMIKUJI_SKIES = [
+  { name: 'ラベンダーの夕暮れ', bg: 'linear-gradient(160deg, #5a4aa8, #b98ad6 55%, #f0a8c0)' },
+  { name: '桃色の朝焼け',       bg: 'linear-gradient(160deg, #7a5ab0, #f08aa8 55%, #ffd0a0)' },
+  { name: 'ミントの夜',         bg: 'linear-gradient(160deg, #1d3a6a, #2f7a8a 55%, #8fe0c8)' },
+  { name: 'はちみつ色の夕焼け', bg: 'linear-gradient(160deg, #6a4a9a, #e08a6a 55%, #ffd27a)' },
+  { name: 'ソーダ色の空',       bg: 'linear-gradient(160deg, #2a4a9a, #4aa0e0 55%, #a8f0ff)' },
+  { name: '月のしずくの夜',     bg: 'linear-gradient(160deg, #1a1d50, #3a4a8a 55%, #c8d0f0)' },
+  { name: '星くずの川',         bg: 'linear-gradient(160deg, #141a48, #3a3a8a 55%, #8a7ad0)' },
+  { name: '夜明けの一番星',     bg: 'linear-gradient(160deg, #23285e, #6a5aa0 55%, #ffc8a0)' },
+  { name: 'すみれ色の夜',       bg: 'linear-gradient(160deg, #2a1d5a, #6a3a9a 55%, #c08ae0)' },
+  { name: '雲の上の月',         bg: 'linear-gradient(160deg, #2a3060, #6a70a8 55%, #e8e0f0)' },
+  { name: '星のじゅうたん',     bg: 'linear-gradient(160deg, #10153a, #2a2f70 55%, #6a5aa8)' },
+  { name: 'いちご色の夕空',     bg: 'linear-gradient(160deg, #5a3a90, #e0708a 55%, #ffb0b0)' },
+  { name: 'オーロラの夜',       bg: 'linear-gradient(160deg, #0f2a4a, #2fb0a0 45%, #b08ae0 80%, #ff9fd0)', rare: true },
+  { name: '流星群の夜',         bg: 'linear-gradient(160deg, #0a0d30, #2a2a80 50%, #ffd27a)', rare: true },
+];
+const OMIKUJI_RARE_RATE = 0.07; // レアな空が出るかくりつ（7%）
+const OMIKUJI_MESSAGES = [
+  '30分だけでも、星はひとつふえる',
+  'はじめの5分が、いちばんえらい',
+  'スタートを押した時点で、もう勝ち',
+  'きのうの自分より、1分でも長く',
+  'つかれたら休んでいい。星は消えない',
+  'コツコツは、いちばん強い魔法',
+  'ゆっくりでも、止まらなければ進んでる',
+  'にがてな科目こそ、5分だけ',
+  '今日の星は、今日しか見られない',
+  '深呼吸してから、スタート',
+  'がんばった分だけ、空がきれいになる',
+  'だれかと比べなくていい。きのうの自分とだけ',
+  '今日のがんばりは、未来の自分へのプレゼント',
+  '好きな飲みものを用意して、さあ始めよう',
+  '集中できたら、ちゃんと自分をほめよう',
+  '光の粒は、がんばった時間のかけら',
+  'ちいさな1歩が、夜空をつくる',
+  '今日の空は、あなたの味方',
+];
+const OMIKUJI_RARE_MESSAGE = 'めったに見られない空。今日はきっといい日になる';
+
 /* ---------- 記録の読み書き ---------- */
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -42,6 +82,7 @@ function defaultState() {
     cele: {},              // { 'YYYY-MM-DD': { h: お祝い済みの時間, best: true } }
     settings: { dailyGoalMin: null }, // 1日の目標（いまは使っていない。あとで足せるように場所だけ）
     miscAdded: true,
+    omikuji: null,         // { day, sky(番号), sub(ラッキー科目), msg(番号) }
   };
 }
 
@@ -55,6 +96,7 @@ function normalize(d) {
   const base = defaultState();
   const st = Object.assign(base, d);
   st.cele = d.cele && typeof d.cele === 'object' ? d.cele : {};
+  st.omikuji = d.omikuji && typeof d.omikuji.day === 'string' ? d.omikuji : null;
   st.settings = Object.assign({ dailyGoalMin: null }, d.settings || {});
   // 2版目で「いろいろ」を足した。前から使っている人にも1回だけ足す（外したあとは勝手に戻さない）
   if (!d.miscAdded) {
@@ -203,11 +245,13 @@ function renderToday(force) {
   $('bestLabel').textContent = bestAll >= 60000 ? `自己ベスト ${fmtHM(bestAll)}` : '';
 
   const r = state.running;
+  const lucky = luckyToday();
+  renderOmiPill();
   if (r) {
     const sec = Math.floor((Date.now() - r.s) / 1000);
     const h = Math.floor(sec / 3600);
     $('totalS').innerHTML = `<span class="lbl">いまの勉強</span><span class="clock">${h ? h + ':' : ''}${pad(Math.floor(sec % 3600 / 60))}:${pad(sec % 60)}</span>`;
-    $('nowLine').innerHTML = `<b style="color:${subById(r.sub).color}">${esc(subById(r.sub).name)}</b> を勉強中`;
+    $('nowLine').innerHTML = `<b style="color:${subById(r.sub).color}">${esc(subById(r.sub).name)}</b> を勉強中${r.sub === lucky ? '　★ラッキー科目' : ''}`;
   } else {
     $('totalS').textContent = '';
     $('nowLine').textContent = ms ? 'おつかれさま。ひと休みしたら、またスタート' : '科目をえらんでスタート';
@@ -221,7 +265,7 @@ function renderToday(force) {
   // 毎秒は作り直さない（チラつき防止）
   const picker = activeSubjects().map(s =>
     `<button class="chip" role="radio" aria-checked="${(r ? r.sub : state.selected) === s.id}" data-id="${s.id}" type="button">
-      <span class="dot" style="background:${s.color};color:${s.color}"></span>${esc(s.name)}</button>`).join('') ||
+      <span class="dot" style="background:${s.color};color:${s.color}"></span>${esc(s.name)}${s.id === lucky ? '<span class="lucky" aria-label="ラッキー科目">★</span>' : ''}</button>`).join('') ||
     '<span class="muted">「せってい」で科目を足してください</span>';
   if (force || picker !== lastTodayHTML.picker) { $('subjectPicker').innerHTML = picker; lastTodayHTML.picker = picker; }
 
@@ -581,6 +625,93 @@ $('importFile').onchange = async e => {
   });
 };
 
+/* ---------- 今日の空おみくじ ---------- */
+const pick = n => Math.floor(Math.random() * n);
+
+function omikujiToday() {
+  const o = state.omikuji;
+  return o && o.day === todayKey() ? o : null;
+}
+function luckyToday() {
+  const o = omikujiToday();
+  return o && activeSubjects().some(s => s.id === o.sub) ? o.sub : null;
+}
+
+function drawOmikuji() {
+  const rare = OMIKUJI_SKIES.map((s, i) => i).filter(i => OMIKUJI_SKIES[i].rare);
+  const normal = OMIKUJI_SKIES.map((s, i) => i).filter(i => !OMIKUJI_SKIES[i].rare);
+  const sky = Math.random() < OMIKUJI_RARE_RATE ? rare[pick(rare.length)] : normal[pick(normal.length)];
+  // ラッキー科目は「いろいろ」以外から（科目がそれしかなければ「いろいろ」）
+  const subs = activeSubjects();
+  const cand = subs.filter(s => s.name !== MISC_SUBJECT[0]);
+  const list = cand.length ? cand : subs;
+  // きのうと同じひとことは出さない
+  const prevMsg = state.omikuji ? state.omikuji.msg : -1;
+  let msg = pick(OMIKUJI_MESSAGES.length);
+  if (msg === prevMsg) msg = (msg + 1) % OMIKUJI_MESSAGES.length;
+  state.omikuji = { day: todayKey(), sky, sub: list.length ? list[pick(list.length)].id : null, msg };
+  save();
+}
+
+function omikujiCardHTML(o) {
+  const sky = OMIKUJI_SKIES[o.sky] || OMIKUJI_SKIES[0];
+  const sub = o.sub && state.subjects.some(s => s.id === o.sub) ? subById(o.sub) : null;
+  const msg = sky.rare ? OMIKUJI_RARE_MESSAGE : OMIKUJI_MESSAGES[o.msg] || OMIKUJI_MESSAGES[0];
+  return `<div class="omi-head">${labelOf(o.day)}の空</div>
+    ${sky.rare ? '<div class="omi-rare">✨ レア</div>' : ''}
+    <div class="omi-sky">${esc(sky.name)}</div>
+    ${sub ? `<div class="omi-luck">ラッキー科目　<b style="color:#fff;text-shadow:0 0 10px ${sub.color}">★ ${esc(sub.name)}</b></div>` : ''}
+    <div class="omi-msg">${esc(msg)}</div>
+    <button class="omi-ok" id="omiOk" type="button">今日もはじめる</button>
+    <div class="omi-note">おみくじは1日1回。朝4時に新しくなります</div>`;
+}
+
+function showOmikuji(withOrb) {
+  const o = omikujiToday();
+  if (!o) return;
+  const wrap = $('omikuji'), orb = $('omiOrb'), card = $('omiCard');
+  card.style.setProperty('--omi-bg', (OMIKUJI_SKIES[o.sky] || OMIKUJI_SKIES[0]).bg);
+  card.innerHTML = omikujiCardHTML(o);
+  card.querySelector('#omiOk').onclick = () => { wrap.hidden = true; };
+  orb.classList.remove('open');
+  orb.hidden = !withOrb;
+  card.hidden = withOrb;
+  wrap.hidden = false;
+}
+
+$('omiOrb').addEventListener('click', () => {
+  const orb = $('omiOrb');
+  if (orb.classList.contains('open')) return;
+  orb.classList.add('open');
+  const o = omikujiToday();
+  const sky = o && OMIKUJI_SKIES[o.sky];
+  sky && sky.rare ? sky_burst(8, '#ffe08f') : sky_burst(3, '#fff1d6');
+  if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {}
+  setTimeout(() => { orb.hidden = true; $('omiCard').hidden = false; }, 550);
+});
+$('omikuji').addEventListener('click', e => { if (e.target.id === 'omikuji' && !$('omiCard').hidden) $('omikuji').hidden = true; });
+
+function renderOmiPill() {
+  const o = omikujiToday();
+  const pill = $('omiPill');
+  if (!o) { pill.hidden = true; return; }
+  const sky = OMIKUJI_SKIES[o.sky] || OMIKUJI_SKIES[0];
+  const lucky = luckyToday();
+  const html = `今日の空：<b>${esc(sky.name)}</b>${lucky ? `　★ ${esc(subById(lucky).name)}` : ''}`;
+  if (pill.innerHTML !== html) pill.innerHTML = html;
+  pill.hidden = false;
+}
+$('omiPill').addEventListener('click', () => showOmikuji(false));
+
+// その日はじめて開いたときだけ、おみくじを出す
+function maybeOmikuji() {
+  if (omikujiToday() || !$('omikuji').hidden) return;
+  drawOmikuji();
+  renderToday(true);
+  showOmikuji(true);
+}
+function sky_burst(n, color) { sky.burst(n, color); }
+
 /* ---------- タブ ---------- */
 let currentView = 'today';
 $('tabs').addEventListener('click', e => {
@@ -733,11 +864,13 @@ function updateSky(totalMin) { sky.setMinutes(totalMin); }
 renderAll();
 setInterval(() => {
   if (document.hidden) return;
+  maybeOmikuji(); // 開いたまま朝4時をこえたとき用
   renderToday(false);
   if (currentView === 'calendar' && state.running) renderCalendar();
   if (currentView === 'review' && state.running) renderReview();
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderAll(); maybeOmikuji(); } });
+maybeOmikuji();
 
 // ホーム画面アプリとして、電波がなくても開けるように
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
